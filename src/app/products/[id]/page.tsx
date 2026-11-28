@@ -113,8 +113,7 @@ export default async function ProductPage({ params }: PageProps) {
       ? Math.round(((oldPrice - effective) / oldPrice) * 100)
       : 0;
 
-  const stock = product.stock ?? 0;
-  const available = product.available_stock ?? stock;
+  const available = product.available_stock ?? product.stock ?? 0;
   const inStock = available > 0;
   const brand = product.brand;
   const category = product.category;
@@ -132,9 +131,6 @@ export default async function ProductPage({ params }: PageProps) {
 
   const cartImage =
     mediaUrl(product.image) || mediaUrl(product.images?.[0]?.url) || "";
-
-  const stockRatio =
-    stock > 0 ? Math.min(100, Math.round((available / stock) * 100)) : 0;
 
   return (
     <>
@@ -212,25 +208,6 @@ export default async function ProductPage({ params }: PageProps) {
                 )}
 
                 <p className="product-info__lead">{description}</p>
-
-                <div className="product-stats">
-                  <div className="product-stat">
-                    <span>المخزون</span>
-                    <strong>{stock}</strong>
-                  </div>
-                  <div className="product-stat">
-                    <span>المتاح</span>
-                    <strong className={inStock ? "text-ok" : "text-danger"}>
-                      {available}
-                    </strong>
-                  </div>
-                  <div className="product-stat product-stat--wide">
-                    <span>جاهزية التوفر</span>
-                    <div className="product-stock-bar" aria-hidden>
-                      <i style={{ width: `${stockRatio}%` }} />
-                    </div>
-                  </div>
-                </div>
 
                 <ProductPurchase
                   productId={String(product.id)}
@@ -369,7 +346,9 @@ export default async function ProductPage({ params }: PageProps) {
                             ? formatMoney(v.price)
                             : "—"}
                         </strong>
-                        <span>مخزون {v.stock ?? 0}</span>
+                        <span className={(v.stock ?? 0) > 0 ? "text-ok" : "text-danger"}>
+                          {(v.stock ?? 0) > 0 ? "متوفر" : "نفد"}
+                        </span>
                       </footer>
                     </article>
                   </Reveal>

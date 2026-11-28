@@ -9,19 +9,21 @@ import { Reveal } from "@/components/Reveal";
 import { WhyUs } from "@/components/WhyUs";
 import {
   fetchBrands,
-  fetchHomeCategories,
   fetchPopularProducts,
+  fetchPublicCategoryTree,
+  normalizeNavCategories,
+  shopSectionCategories,
   type Brand,
-  type HomeCategory,
   type HomeProduct,
+  type NavCategory,
 } from "@/lib/catalog";
 
 export const dynamic = "force-dynamic";
 
-async function loadHomeCategories(): Promise<HomeCategory[]> {
+async function loadNavCategories(): Promise<NavCategory[]> {
   try {
-    const data = await fetchHomeCategories(10);
-    return Array.isArray(data) ? data : [];
+    const data = await fetchPublicCategoryTree();
+    return normalizeNavCategories(data);
   } catch {
     return [];
   }
@@ -55,21 +57,22 @@ async function loadHomeProducts(): Promise<HomeProduct[]> {
 }
 
 export default async function Home() {
-  const [categories, brands, products] = await Promise.all([
-    loadHomeCategories(),
+  const [navCategories, brands, products] = await Promise.all([
+    loadNavCategories(),
     loadHomeBrands(),
     loadHomeProducts(),
   ]);
+  const shopCategories = shopSectionCategories(navCategories);
 
   return (
     <>
-      <Navbar categories={categories} />
+      <Navbar categories={navCategories} />
       <main className="home-page">
         <div className="home-hero-anim">
           <Hero />
         </div>
         <Reveal delay={40} variant="up">
-          <Categories categories={categories} />
+          <Categories categories={shopCategories} />
         </Reveal>
         <Reveal delay={60} variant="up">
           <Products products={products} />
@@ -85,7 +88,7 @@ export default async function Home() {
         </Reveal>
       </main>
       <Reveal delay={20} variant="fade">
-        <Footer categories={categories} />
+        <Footer categories={shopCategories} />
       </Reveal>
     </>
   );

@@ -159,7 +159,6 @@ export function CartProvider({ children }: { children: ReactNode }) {
         accessToken,
       );
       setSummary(data);
-      setIsOpen(true);
     },
     [accessToken],
   );

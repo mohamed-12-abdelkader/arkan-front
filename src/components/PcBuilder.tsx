@@ -8,6 +8,7 @@ import { PageLoader } from "@/components/PageLoader";
 import { useCart } from "@/lib/cart";
 import { addBuildToCart, readGuestToken } from "@/lib/commerce";
 import { useAuth } from "@/lib/auth";
+import { useToast } from "@/lib/toast";
 import {
   adoptBuild,
   changeComponentQty,
@@ -31,7 +32,8 @@ export function PcBuilder() {
   const searchParams = useSearchParams();
   const handoffBuildId = Number(searchParams.get("build_id") || 0);
   const { accessToken } = useAuth();
-  const { refreshCart, openCart } = useCart();
+  const { refreshCart } = useCart();
+  const { notify } = useToast();
   const [catalog, setCatalog] = useState<BuildCatalog | null>(null);
   const [build, setBuild] = useState<BuildState | null>(null);
   const [activeSlot, setActiveSlot] = useState<BuildSlot | null>(null);
@@ -94,9 +96,12 @@ export function PcBuilder() {
     try {
       await addBuildToCart(build.id, accessToken);
       await refreshCart();
-      openCart();
+      notify("تمت إضافة التجميعة إلى السلة");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "تعذر إضافة التجميعة إلى السلة");
+      const msg =
+        err instanceof Error ? err.message : "تعذر إضافة التجميعة إلى السلة";
+      setError(msg);
+      notify(msg, "error");
     } finally {
       setBusy(false);
     }
@@ -270,7 +275,7 @@ export function PcBuilder() {
                   <div>
                     <p className="font-semibold text-ink">{option.name}</p>
                     <p className="text-xs text-ink-muted">
-                      {option.available_stock > 0 ? `متوفر: ${option.available_stock}` : "غير متوفر"}
+                      {option.available_stock > 0 ? "متوفر" : "نفد"}
                     </p>
                   </div>
                   <div className="flex items-center gap-3">

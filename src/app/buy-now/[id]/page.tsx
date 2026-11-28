@@ -262,6 +262,7 @@ function BuyNowInner() {
                     required
                     value={name}
                     onChange={(e) => setName(e.target.value)}
+                    placeholder="الاسم الثلاثي"
                   />
                 </label>
                 <label className="checkout-field">
@@ -269,13 +270,19 @@ function BuyNowInner() {
                   <input
                     required
                     dir="ltr"
+                    inputMode="tel"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
+                    placeholder="0551234567"
                   />
                 </label>
                 <label className="checkout-field">
                   <span>المدينة</span>
-                  <input value={city} onChange={(e) => setCity(e.target.value)} />
+                  <input
+                    value={city}
+                    onChange={(e) => setCity(e.target.value)}
+                    placeholder="المدينة المنورة"
+                  />
                 </label>
                 <label className="checkout-field checkout-field--full">
                   <span>العنوان *</span>
@@ -284,6 +291,7 @@ function BuyNowInner() {
                     rows={3}
                     value={address}
                     onChange={(e) => setAddress(e.target.value)}
+                    placeholder="الحي، الشارع، رقم المبنى أو الشقة"
                   />
                 </label>
                 <label className="checkout-field checkout-field--full">

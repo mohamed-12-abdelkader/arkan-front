@@ -17,8 +17,21 @@ export type Category = {
   display_order?: number;
   is_featured?: boolean;
   is_active?: boolean;
+  children_count?: number;
+  is_leaf?: boolean;
   children?: Category[];
   created_at?: string;
+};
+
+/** Nav / public tree node (roots with nested children) */
+export type NavCategory = {
+  id: number;
+  name: string;
+  slug?: string | null;
+  image?: string | null;
+  children_count?: number;
+  is_leaf?: boolean;
+  children?: NavCategory[];
 };
 
 export type Brand = {
@@ -221,6 +234,23 @@ export function categoryPath(category: { id: number; slug?: string | null }) {
   return `/categories/${category.slug || category.id}`;
 }
 
+/**
+ * أقسام المتجر: لو التصنيف الرئيسي فيه فروع → اعرض الفروع فقط،
+ * ولو ورقة (بدون أبناء) → اعرضه نفسه.
+ */
+export function shopSectionCategories(tree: NavCategory[]): NavCategory[] {
+  const out: NavCategory[] = [];
+  for (const cat of tree) {
+    const children = Array.isArray(cat.children) ? cat.children : [];
+    if (children.length > 0) {
+      out.push(...children);
+    } else {
+      out.push(cat);
+    }
+  }
+  return out;
+}
+
 export async function fetchCategory(idOrSlug: string) {
   return apiRequest<Category>(`/categories/${idOrSlug}`);
 }
@@ -283,11 +313,47 @@ export function toHomeProduct(product: Product): HomeProduct {
   };
 }
 
+/** Full category tree — GET /categories/tree (public) */
+export async function fetchPublicCategoryTree() {
+  return apiRequest<NavCategory[]>("/categories/tree");
+}
+
+/** Admin/compat tree — GET /categories?tree=true */
 export async function fetchCategoryTree(token?: string | null) {
   return apiRequest<Category[]>("/categories", {
     token,
     query: { tree: "true" },
   });
+}
+
+export function normalizeNavCategories(payload: unknown): NavCategory[] {
+  if (!Array.isArray(payload)) return [];
+  return payload
+    .map((row) => normalizeNavCategory(row))
+    .filter((c): c is NavCategory => Boolean(c));
+}
+
+function normalizeNavCategory(row: unknown): NavCategory | null {
+  if (!row || typeof row !== "object") return null;
+  const o = row as Record<string, unknown>;
+  const id = Number(o.id);
+  if (!Number.isFinite(id)) return null;
+  const childrenRaw = Array.isArray(o.children) ? o.children : [];
+  const children = childrenRaw
+    .map((c) => normalizeNavCategory(c))
+    .filter((c): c is NavCategory => Boolean(c));
+  return {
+    id,
+    name: String(o.name || "").trim() || `تصنيف ${id}`,
+    slug: o.slug != null ? String(o.slug) : null,
+    image: typeof o.image === "string" ? o.image : null,
+    children_count:
+      typeof o.children_count === "number"
+        ? o.children_count
+        : children.length,
+    is_leaf: typeof o.is_leaf === "boolean" ? o.is_leaf : children.length === 0,
+    children,
+  };
 }
 
 export async function fetchCategories(

@@ -95,7 +95,7 @@ function LoginForm() {
                 autoComplete="username"
                 value={identifier}
                 onChange={(e) => setIdentifier(e.target.value)}
-                placeholder="admin@example.com"
+                placeholder="0551234567 أو email@example.com"
               />
             </label>
 

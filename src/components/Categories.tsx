@@ -11,10 +11,17 @@ import "swiper/css/navigation";
 
 import { Reveal } from "@/components/Reveal";
 import { mediaUrl } from "@/lib/api";
-import { categoryPath, type HomeCategory } from "@/lib/catalog";
+import { categoryPath, type NavCategory } from "@/lib/catalog";
+
+type ShopCategory = Pick<NavCategory, "id" | "name" | "slug" | "image"> & {
+  description?: string | null;
+  is_featured?: boolean;
+  products_count?: number;
+  products?: unknown[];
+};
 
 type CategoriesProps = {
-  categories: HomeCategory[];
+  categories: ShopCategory[];
 };
 
 function padIndex(index: number) {

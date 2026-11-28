@@ -283,7 +283,7 @@ export default function CheckoutPage() {
                       onChange={(e) =>
                         setForm((f) => ({ ...f, name: e.target.value }))
                       }
-                      placeholder="الاسم الكامل"
+                      placeholder="الاسم الثلاثي"
                     />
                   </label>
                   <label className="checkout-field">
@@ -296,7 +296,7 @@ export default function CheckoutPage() {
                       onChange={(e) =>
                         setForm((f) => ({ ...f, phone: e.target.value }))
                       }
-                      placeholder="01012345678"
+                      placeholder="0551234567"
                     />
                   </label>
                   <label className="checkout-field">
@@ -306,7 +306,7 @@ export default function CheckoutPage() {
                       onChange={(e) =>
                         setForm((f) => ({ ...f, city: e.target.value }))
                       }
-                      placeholder="القاهرة"
+                      placeholder="المدينة المنورة"
                     />
                   </label>
                   <label className="checkout-field checkout-field--full">
@@ -318,7 +318,7 @@ export default function CheckoutPage() {
                       onChange={(e) =>
                         setForm((f) => ({ ...f, address: e.target.value }))
                       }
-                      placeholder="الشارع، المبنى، الدور..."
+                      placeholder="الحي، الشارع، رقم المبنى أو الشقة"
                     />
                   </label>
                   <label className="checkout-field checkout-field--full">

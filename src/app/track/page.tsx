@@ -111,7 +111,7 @@ function TrackInner() {
                 inputMode="tel"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
-                placeholder="01012345678"
+                placeholder="0551234567"
               />
             </label>
           </div>

@@ -190,7 +190,7 @@ function AccountInner() {
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="الاسم الكامل"
+                placeholder="الاسم الثلاثي"
               />
             </label>
           )}
@@ -202,7 +202,7 @@ function AccountInner() {
               inputMode="tel"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
-              placeholder="01012345678"
+              placeholder="0551234567"
             />
           </label>
           <label className="checkout-field">

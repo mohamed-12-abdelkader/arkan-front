@@ -6,6 +6,7 @@ import { formatMoney, mediaUrl } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useCart } from "@/lib/cart";
 import type { HomeProduct } from "@/lib/catalog";
+import { useToast } from "@/lib/toast";
 
 type ProductCardProps = {
   product: HomeProduct;
@@ -67,8 +68,10 @@ function pickSpecChips(specs?: Record<string, unknown> | null) {
 
 export function ProductCard({ product, priority = false }: ProductCardProps) {
   const { addItem } = useCart();
+  const { notify } = useToast();
   const { canAccessDashboard, loading } = useAuth();
   const [favorite, setFavorite] = useState(false);
+  const [cartBusy, setCartBusy] = useState(false);
   const [cartPulse, setCartPulse] = useState(false);
   const [heartPop, setHeartPop] = useState(false);
 
@@ -112,7 +115,8 @@ export function ProductCard({ product, priority = false }: ProductCardProps) {
   };
 
   const addToCart = async () => {
-    if (isAdmin || outOfStock) return;
+    if (isAdmin || outOfStock || cartBusy) return;
+    setCartBusy(true);
     try {
       await addItem(productId, 1, {
         name: product.name,
@@ -121,8 +125,14 @@ export function ProductCard({ product, priority = false }: ProductCardProps) {
       });
       setCartPulse(true);
       window.setTimeout(() => setCartPulse(false), 520);
-    } catch {
-      // السلة تعرض الخطأ عبر الـ API message في الـ drawer عند الحاجة
+      notify("تمت الإضافة إلى السلة");
+    } catch (err) {
+      notify(
+        err instanceof Error ? err.message : "تعذر الإضافة إلى السلة",
+        "error",
+      );
+    } finally {
+      setCartBusy(false);
     }
   };
 
@@ -185,7 +195,14 @@ export function ProductCard({ product, priority = false }: ProductCardProps) {
 
       <div className="product-card__body">
         <div className="product-card__meta">
-          {isNew ? <span className="product-card__chip">جديد</span> : <span />}
+          <div className="product-card__meta-start">
+            {isNew ? <span className="product-card__chip">جديد</span> : null}
+            <span
+              className={`product-card__avail ${outOfStock ? "is-out" : "is-in"}`}
+            >
+              {outOfStock ? "نفد" : "متاح"}
+            </span>
+          </div>
           {brandName ? <span className="product-card__brand">{brandName}</span> : null}
         </div>
 
@@ -223,36 +240,51 @@ export function ProductCard({ product, priority = false }: ProductCardProps) {
           ) : null}
         </div>
 
-        <div className="product-card__actions">
-          {!isAdmin ? (
+        {!isAdmin ? (
+          <div className="product-card__actions">
             <button
               type="button"
               onClick={() => void addToCart()}
-              disabled={outOfStock || loading}
-              aria-label={outOfStock ? "غير متوفر" : "حط في السلة"}
-              title={outOfStock ? "غير متوفر" : "حط في السلة"}
-              className={`product-card__cart-btn ${cartPulse ? "is-cart-pulse" : ""}`}
+              disabled={outOfStock || loading || cartBusy}
+              aria-busy={cartBusy}
+              aria-label={
+                outOfStock
+                  ? "غير متوفر"
+                  : cartBusy
+                    ? "جاري الإضافة"
+                    : "أضف للسلة"
+              }
+              title={outOfStock ? "غير متوفر" : "أضف للسلة"}
+              className={`product-card__cart-btn btn-shine ${
+                cartPulse ? "is-cart-pulse" : ""
+              } ${outOfStock ? "is-out" : ""} ${cartBusy ? "is-loading" : ""}`}
             >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
-                <path
-                  d="M6 8h12l-1 11H7L6 8z"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                  strokeLinejoin="round"
-                />
-                <path
-                  d="M9 8V7a3 3 0 0 1 6 0v1"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                  strokeLinecap="round"
-                />
-              </svg>
+              <span className="product-card__cart-icon" aria-hidden>
+                {cartBusy ? (
+                  <span className="product-card__spinner" />
+                ) : (
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                    <path
+                      d="M6 8h12l-1 11H7L6 8z"
+                      stroke="currentColor"
+                      strokeWidth="1.9"
+                      strokeLinejoin="round"
+                    />
+                    <path
+                      d="M9 8V7a3 3 0 0 1 6 0v1"
+                      stroke="currentColor"
+                      strokeWidth="1.9"
+                      strokeLinecap="round"
+                    />
+                  </svg>
+                )}
+              </span>
+              <span className="product-card__cart-label">
+                {outOfStock ? "نفد" : cartBusy ? "جاري..." : "أضف للسلة"}
+              </span>
             </button>
-          ) : null}
-          <Link href={href} className="product-card__details">
-            شوف التفاصيل
-          </Link>
-        </div>
+          </div>
+        ) : null}
       </div>
     </article>
   );

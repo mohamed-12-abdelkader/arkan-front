@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { ApiError, formatMoney } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useCart, type CartProductSnapshot } from "@/lib/cart";
+import { useToast } from "@/lib/toast";
 
 type ProductPurchaseProps = {
   productId: string;
@@ -43,6 +44,7 @@ export function ProductPurchase({
   snapshot,
 }: ProductPurchaseProps) {
   const { addItem } = useCart();
+  const { notify } = useToast();
   const { canAccessDashboard, loading } = useAuth();
   const [qty, setQty] = useState(1);
   const [favorite, setFavorite] = useState(false);
@@ -51,7 +53,8 @@ export function ProductPurchase({
   const [error, setError] = useState("");
   const [heartPop, setHeartPop] = useState(false);
   const outOfStock = available <= 0;
-  const maxQty = Math.max(1, Math.min(99, available || 1));
+  /* حد كمية الشراء بدون كشف رقم المخزون للعميل */
+  const maxQty = outOfStock ? 1 : Math.max(1, Math.min(10, available || 10));
   const isAdmin = !loading && canAccessDashboard;
 
   useEffect(() => {
@@ -83,8 +86,11 @@ export function ProductPurchase({
       await addItem(productId, qty, snapshot);
       setAdded(true);
       window.setTimeout(() => setAdded(false), 1600);
+      notify("تمت الإضافة إلى السلة");
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "تعذر الإضافة للسلة");
+      const msg = err instanceof ApiError ? err.message : "تعذر الإضافة للسلة";
+      setError(msg);
+      notify(msg, "error");
     } finally {
       setBusy(false);
     }
