@@ -1,10 +1,10 @@
 import Image from "next/image";
 import Link from "next/link";
 import { logoSrc } from "@/data/mock";
-import { categoryPath, type HomeCategory } from "@/lib/catalog";
+import { categoryPath, type NavCategory } from "@/lib/catalog";
 
 type FooterProps = {
-  categories?: Array<Pick<HomeCategory, "id" | "name" | "slug">>;
+  categories?: Array<Pick<NavCategory, "id" | "name" | "slug">>;
 };
 
 const socialLinks = [

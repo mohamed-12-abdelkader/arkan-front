@@ -57,7 +57,6 @@ function TrackInner() {
       setPhone(p);
       void load(n, p);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [search]);
 
   const onSubmit = (e: FormEvent) => {

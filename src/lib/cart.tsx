@@ -151,6 +151,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   const addItem = useCallback(
     async (productId: string, qty = 1, _snapshot?: CartProductSnapshot) => {
+      void _snapshot;
       const id = Number(productId);
       if (!Number.isFinite(id)) throw new Error("معرف منتج غير صالح");
       setError("");
