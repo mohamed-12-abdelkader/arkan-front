@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { logoSrc } from "@/data/mock";
 import { useAuth } from "@/lib/auth";
 import { ThemeToggle } from "@/lib/theme";
@@ -133,10 +133,33 @@ function NavIcon({ name }: { name: string }) {
   return null;
 }
 
+function MenuIcon({ open }: { open: boolean }) {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden>
+      {open ? (
+        <path
+          d="M6 6l12 12M18 6L6 18"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+        />
+      ) : (
+        <path
+          d="M4 7h16M4 12h16M4 17h16"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+        />
+      )}
+    </svg>
+  );
+}
+
 export function AdminShell({ children }: { children: ReactNode }) {
   const { user, loading, isAuthenticated, canAccessDashboard, logout } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
+  const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
     if (loading) return;
@@ -145,36 +168,75 @@ export function AdminShell({ children }: { children: ReactNode }) {
     }
   }, [loading, isAuthenticated, canAccessDashboard, router, pathname]);
 
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMenuOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prev;
+    };
+  }, [menuOpen]);
+
   if (loading || !isAuthenticated || !canAccessDashboard) {
     return <PageLoader variant="screen" label="جاري التحقق من الجلسة" />;
   }
 
+  const closeMenu = () => setMenuOpen(false);
+
+  const navLinks = navItems.map((item) => {
+    const active =
+      item.href === "/admin"
+        ? pathname === "/admin"
+        : pathname === item.href || pathname.startsWith(`${item.href}/`);
+    return (
+      <Link
+        key={item.href}
+        href={item.href}
+        className={`admin-nav-link ${active ? "is-active" : ""}`}
+        onClick={closeMenu}
+      >
+        <NavIcon name={item.icon} />
+        {item.label}
+      </Link>
+    );
+  });
+
   return (
-    <div className="admin-shell">
-      <aside className="admin-sidebar">
-        <Link href="/" className="admin-sidebar__brand">
-          <Image src={logoSrc} alt="أركان" width={120} height={32} />
-        </Link>
+    <div className={`admin-shell ${menuOpen ? "is-menu-open" : ""}`}>
+      <button
+        type="button"
+        className="admin-sidebar-backdrop"
+        aria-label="إغلاق القائمة"
+        tabIndex={menuOpen ? 0 : -1}
+        onClick={closeMenu}
+      />
+
+      <aside id="admin-sidebar" className="admin-sidebar" aria-label="قائمة لوحة التحكم">
+        <div className="admin-sidebar__top">
+          <Link href="/" className="admin-sidebar__brand" onClick={closeMenu}>
+            <Image src={logoSrc} alt="أركان" width={120} height={32} />
+          </Link>
+          <button
+            type="button"
+            className="admin-menu-btn admin-menu-btn--close"
+            aria-label="إغلاق القائمة"
+            onClick={closeMenu}
+          >
+            <MenuIcon open />
+          </button>
+        </div>
 
         <p className="admin-sidebar__label">القائمة</p>
-        <nav className="admin-sidebar__nav">
-          {navItems.map((item) => {
-            const active =
-              item.href === "/admin"
-                ? pathname === "/admin"
-                : pathname === item.href || pathname.startsWith(`${item.href}/`);
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={`admin-nav-link ${active ? "is-active" : ""}`}
-              >
-                <NavIcon name={item.icon} />
-                {item.label}
-              </Link>
-            );
-          })}
-        </nav>
+        <nav className="admin-sidebar__nav">{navLinks}</nav>
 
         <div className="admin-sidebar__footer">
           <div className="admin-user">
@@ -192,6 +254,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
             type="button"
             className="admin-logout"
             onClick={async () => {
+              closeMenu();
               await logout();
               router.replace("/login");
             }}
@@ -203,24 +266,40 @@ export function AdminShell({ children }: { children: ReactNode }) {
 
       <div className="admin-main">
         <header className="admin-topbar">
-          <div>
-            <p className="text-sm font-semibold text-accent">Admin Dashboard</p>
-            <h1 className="font-display text-2xl font-bold text-ink">
-              مرحباً، {user?.name?.split(" ")[0] || "أدمن"}
-            </h1>
+          <div className="admin-topbar__start">
+            <button
+              type="button"
+              className="admin-menu-btn"
+              aria-label="فتح القائمة"
+              aria-expanded={menuOpen}
+              aria-controls="admin-sidebar"
+              onClick={() => setMenuOpen(true)}
+            >
+              <MenuIcon open={false} />
+            </button>
+            <div className="admin-topbar__copy min-w-0">
+              <p className="text-sm font-semibold text-accent">لوحة التحكم</p>
+              <h1 className="font-display text-xl font-bold text-ink sm:text-2xl">
+                مرحباً، {user?.name?.split(" ")[0] || "أدمن"}
+              </h1>
+            </div>
           </div>
           <div className="admin-topbar__actions">
             <ThemeToggle className="theme-toggle" />
-            <Link href="/admin/products/new" className="admin-store-link">
-              منتج جديد
+            <Link href="/admin/products/new" className="admin-store-link admin-store-link--accent">
+              <span className="admin-store-link__full">منتج جديد</span>
+              <span className="admin-store-link__short" aria-hidden>
+                +
+              </span>
             </Link>
             <Link href="/" className="admin-store-link">
-              عرض المتجر
+              <span className="admin-store-link__full">عرض المتجر</span>
+              <span className="admin-store-link__short">المتجر</span>
             </Link>
           </div>
         </header>
 
-        <nav className="admin-mobile-nav" aria-label="تنقل الأدمن">
+        <nav className="admin-mobile-nav" aria-label="تنقل سريع">
           {navItems.map((item) => {
             const active =
               item.href === "/admin"
@@ -232,7 +311,8 @@ export function AdminShell({ children }: { children: ReactNode }) {
                 href={item.href}
                 className={active ? "is-active" : ""}
               >
-                {item.label}
+                <NavIcon name={item.icon} />
+                <span>{item.label}</span>
               </Link>
             );
           })}
