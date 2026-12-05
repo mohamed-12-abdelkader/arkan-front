@@ -1,20 +1,38 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import {
+  loadPaymentMethods,
+  type PaymentMethodsConfig,
+} from "@/lib/tamara";
 import { apiRequest } from "@/lib/api";
 
 export type StorePaymentMethod = "cod" | "paymob" | "tamara";
 
-type PaymentMethodsConfig = {
-  currency: string;
-  cod: boolean;
-  paymob: boolean;
-  tamara: {
-    enabled: boolean;
-    min_amount: number | null;
-    max_amount: number | null;
-  };
-};
+function TamaraLogo() {
+  return (
+    <svg
+      className="checkout-pay__logo"
+      width="72"
+      height="18"
+      viewBox="0 0 72 18"
+      aria-hidden
+    >
+      <rect width="72" height="18" rx="4" fill="#D21F73" />
+      <text
+        x="36"
+        y="13"
+        textAnchor="middle"
+        fill="#fff"
+        fontSize="9"
+        fontFamily="Cairo, sans-serif"
+        fontWeight="700"
+      >
+        tamara
+      </text>
+    </svg>
+  );
+}
 
 const OPTIONS: Array<{
   value: StorePaymentMethod;
@@ -34,23 +52,9 @@ const OPTIONS: Array<{
   {
     value: "tamara",
     title: "تمارا",
-    hint: "قسّم فاتورتك على دفعات بدون فوائد عبر تمارا",
+    hint: "قسّمها على 4 دفعات بدون فوائد",
   },
 ];
-
-let cachedConfig: Promise<PaymentMethodsConfig> | null = null;
-
-function loadPaymentMethods() {
-  if (!cachedConfig) {
-    cachedConfig = apiRequest<PaymentMethodsConfig>("/payments/methods").catch(
-      (err) => {
-        cachedConfig = null;
-        throw err;
-      },
-    );
-  }
-  return cachedConfig;
-}
 
 function tamaraRangeMessage(cfg: PaymentMethodsConfig["tamara"], amount: number) {
   if (cfg.min_amount && amount < cfg.min_amount) {
@@ -85,7 +89,6 @@ export function PaymentMethodPicker({
         if (!cancelled) setConfig(cfg);
       })
       .catch(() => {
-        // Fall back to cash on delivery only if the config can't be loaded
         if (!cancelled)
           setConfig({
             currency: "SAR",
@@ -102,8 +105,9 @@ export function PaymentMethodPicker({
   const total = Number(amount) || 0;
   const digits = (phone || "").replace(/\D/g, "");
   const tamaraEnabled = Boolean(config?.tamara.enabled);
+  const instalments = Number(config?.tamara.instalments) || 4;
+  const singleCheckout = config?.tamara.single_checkout !== false;
 
-  // Tamara pre-checkout eligibility (debounced; fails open on errors)
   useEffect(() => {
     if (!tamaraEnabled || total <= 0 || digits.length < 9) {
       setTamaraEligible(true);
@@ -140,7 +144,6 @@ export function PaymentMethodPicker({
         (tamaraEligible ? null : "تمارا غير متاحة لهذا الرقم حالياً")
       : null;
 
-  // If the selected method becomes unavailable, fall back to cash on delivery
   const selectedHidden = config && !visible.some((opt) => opt.value === value);
   const selectedBlocked = value === "tamara" && Boolean(tamaraBlockedReason);
   useEffect(() => {
@@ -152,6 +155,12 @@ export function PaymentMethodPicker({
       <legend className="mb-1 text-sm font-semibold text-ink">طريقة الدفع</legend>
       {visible.map((opt) => {
         const disabled = opt.value === "tamara" && Boolean(tamaraBlockedReason);
+        const hint =
+          opt.value === "tamara"
+            ? singleCheckout
+              ? `ادفع الآن أو قسّمها حتى ${instalments} دفعات بدون فوائد`
+              : `قسّمها على ${instalments} دفعات بدون فوائد`
+            : opt.hint;
         return (
           <label
             key={opt.value}
@@ -168,9 +177,12 @@ export function PaymentMethodPicker({
               onChange={() => onChange(opt.value)}
             />
             <span>
-              <strong className="block text-sm text-ink">{opt.title}</strong>
+              <strong className="flex items-center gap-2 text-sm text-ink">
+                {opt.value === "tamara" ? <TamaraLogo /> : null}
+                {opt.title}
+              </strong>
               <span className="block text-xs text-ink-muted">
-                {disabled ? tamaraBlockedReason : opt.hint}
+                {disabled ? tamaraBlockedReason : hint}
               </span>
             </span>
           </label>

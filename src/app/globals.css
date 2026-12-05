@@ -5051,6 +5051,16 @@ html[dir="rtl"] .cart-drawer.is-open .cart-drawer__panel {
   opacity: 0.5;
 }
 
+.checkout-pay__logo {
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.tamara-widget-wrap {
+  margin-top: 0.65rem;
+  min-height: 1.5rem;
+}
+
 .checkout-summary {
   position: sticky;
   top: calc(var(--nav-h) + 1rem);

@@ -31,10 +31,19 @@ function isTrue(value: string | null) {
   return value === "true" || value === "1";
 }
 
+function providerLabel(provider: string | null) {
+  if (provider === "tamara") return "تمارا";
+  if (provider === "paymob") return "Paymob";
+  return "بوابة الدفع";
+}
+
 function ResultInner() {
   const search = useSearchParams();
+  const provider = (search.get("provider") || "").toLowerCase();
+  const cancelled = isTrue(search.get("cancelled"));
+  const pending = isTrue(search.get("pending"));
   const gatewaySuccess =
-    isTrue(search.get("success")) && !isTrue(search.get("pending"));
+    isTrue(search.get("success")) && !pending && !cancelled;
   const [orderNumber, setOrderNumber] = useState("");
   const [phone, setPhone] = useState("");
   const [lookupPhone, setLookupPhone] = useState("");
@@ -54,41 +63,67 @@ function ResultInner() {
 
   useEffect(() => {
     if (!orderNumber || !lookupPhone.trim()) return;
-    let cancelled = false;
-    (async () => {
-      setChecking(true);
-      setCheckError("");
+    let stopped = false;
+    const loadOnce = async () => {
       try {
         const data = await trackOrder(orderNumber, lookupPhone.trim());
-        if (!cancelled) setOrder(data);
+        if (!stopped) {
+          setOrder(data);
+          setCheckError("");
+        }
+        return data;
       } catch (err) {
-        if (!cancelled) {
+        if (!stopped) {
           setOrder(null);
           setCheckError(
             err instanceof ApiError ? err.message : "تعذر التحقق من حالة الدفع",
           );
         }
-      } finally {
-        if (!cancelled) setChecking(false);
+        return null;
       }
+    };
+
+    (async () => {
+      setChecking(true);
+      const first = await loadOnce();
+      if (stopped) return;
+      const shouldPoll =
+        pending && first?.payment_status !== "paid" && !cancelled;
+      if (shouldPoll) {
+        const deadline = Date.now() + 30_000;
+        while (!stopped && Date.now() < deadline) {
+          await new Promise((r) => setTimeout(r, 3000));
+          if (stopped) return;
+          const next = await loadOnce();
+          if (next?.payment_status === "paid") break;
+        }
+      }
+      if (!stopped) setChecking(false);
     })();
     return () => {
-      cancelled = true;
+      stopped = true;
     };
-  }, [orderNumber, lookupPhone]);
+  }, [orderNumber, lookupPhone, pending, cancelled]);
 
   const paid = order?.payment_status === "paid";
+  const gate = providerLabel(provider || order?.payment_provider || null);
   const title = paid
     ? "تم تأكيد الدفع"
-    : gatewaySuccess && !order
-      ? "تم استلام الدفع"
-      : "لم يكتمل الدفع";
+    : cancelled
+      ? "ألغيت عملية الدفع"
+      : gatewaySuccess && !order
+        ? "تم استلام الدفع"
+        : "لم يكتمل الدفع";
 
   const body = paid
-    ? "السيرفر أكّد أن الدفع مدفوع والطلب بانتظار التجهيز."
-    : gatewaySuccess
-      ? "بوابة الدفع أبلغت بنجاح العملية. نؤكد الحالة من الطلب المحفوظ قبل التحويل."
-      : "الدفع لم يكتمل أو ما زال معلّقاً. يمكنك إعادة فتح جلسة Paymob لنفس الطلب.";
+    ? `السيرفر أكّد أن الدفع عبر ${gate} مدفوع والطلب بانتظار التجهيز.`
+    : cancelled
+      ? `ألغيت عملية الدفع عبر ${gate}. يمكنك المحاولة مرة أخرى لنفس الطلب.`
+      : gatewaySuccess
+        ? `${gate} أبلغت بنجاح العملية. نؤكد الحالة من الطلب المحفوظ قبل التحويل.`
+        : pending
+          ? `ننتظر تأكيد ${gate}. حدّث الصفحة أو انتظر لحظات.`
+          : `الدفع عبر ${gate} لم يكتمل أو ما زال معلّقاً. يمكنك إعادة فتح جلسة الدفع لنفس الطلب.`;
 
   const canRetry =
     !!orderNumber && !!(lookupPhone.trim() || phone.trim()) && !paid;

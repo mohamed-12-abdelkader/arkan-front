@@ -19,6 +19,7 @@ import {
   paymentLabel,
   PAYMENT_STATUS_OPTIONS,
   statusLabel,
+  syncAdminOrderPayment,
   updateAdminOrder,
   updateOrderStatus,
   type AdminOrderDetail,
@@ -250,6 +251,7 @@ export default function AdminOrderDetailPage() {
   const [fulfillmentStatus, setFulfillmentStatus] = useState("unfulfilled");
   const [metaBusy, setMetaBusy] = useState(false);
   const [waBusy, setWaBusy] = useState(false);
+  const [syncBusy, setSyncBusy] = useState(false);
 
   const load = useCallback(async () => {
     if (!accessToken || !canRead || !params.id) return;
@@ -358,6 +360,26 @@ export default function AdminOrderDetailPage() {
   const showWhatsAppResend =
     canManage &&
     (order.status === "awaiting_confirmation" || order.status === "confirmed");
+
+  const onSyncPayment = async () => {
+    if (!accessToken || !canManage || !order) return;
+    setSyncBusy(true);
+    setError("");
+    setSuccess("");
+    try {
+      const updated = await syncAdminOrderPayment(accessToken, order.id);
+      setSuccess(
+        updated.paid
+          ? "تم تأكيد الدفع من تمارا"
+          : "تمت مزامنة حالة الدفع",
+      );
+      await load();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "تعذر مزامنة حالة الدفع");
+    } finally {
+      setSyncBusy(false);
+    }
+  };
 
   const onResendWhatsApp = async () => {
     if (!accessToken || !canManage) return;
@@ -778,6 +800,58 @@ export default function AdminOrderDetailPage() {
                   {metaBusy ? "جاري الحفظ..." : "حفظ"}
                 </button>
               </form>
+            </section>
+          )}
+
+          {order.payment?.provider === "tamara" && (
+            <section className="admin-panel">
+              <div className="cat-panel-head">
+                <div className="cat-panel-head__title">
+                  <div>
+                    <h3>تمارا</h3>
+                    <p>حالة الدفع لدى المزود</p>
+                  </div>
+                </div>
+              </div>
+              <dl className="order-info-list">
+                <div>
+                  <dt>معرّف تمارا</dt>
+                  <dd dir="ltr" className="break-all">
+                    {order.payment.tamara_order_id || "—"}
+                  </dd>
+                </div>
+                <div>
+                  <dt>حالة تمارا</dt>
+                  <dd dir="ltr">{String(order.payment.tamara_status || "—")}</dd>
+                </div>
+                <div>
+                  <dt>Capture</dt>
+                  <dd>
+                    {order.payment.captured_at
+                      ? formatDateTime(String(order.payment.captured_at))
+                      : "لم يُلتقط بعد"}
+                  </dd>
+                </div>
+                {order.payment.cancelled_at ? (
+                  <div>
+                    <dt>إلغاء تمارا</dt>
+                    <dd>{formatDateTime(String(order.payment.cancelled_at))}</dd>
+                  </div>
+                ) : null}
+              </dl>
+              {canManage && (
+                <button
+                  type="button"
+                  className="admin-btn admin-btn--primary mt-3 w-full"
+                  disabled={syncBusy}
+                  onClick={() => void onSyncPayment()}
+                >
+                  {syncBusy ? "جاري المزامنة…" : "مزامنة حالة الدفع"}
+                </button>
+              )}
+              <p className="mt-3 text-xs text-ink-muted">
+                الاسترداد يُنفَّذ يدوياً من بوابة تمارا. المتجر يسجّل الحدث فقط ولا يستدعي API استرداد.
+              </p>
             </section>
           )}
 

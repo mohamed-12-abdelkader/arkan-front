@@ -14,6 +14,7 @@ import {
   PaymentMethodPicker,
   type StorePaymentMethod,
 } from "@/components/PaymentMethodPicker";
+import { TamaraPromoWidget } from "@/components/TamaraWidget";
 import {
   checkoutOrder,
   goToPaymob,
@@ -21,10 +22,12 @@ import {
   orderPaymentError,
   rememberPaymentContext,
 } from "@/lib/commerce";
+import { isLikelyEmail, isValidSaudiMobile } from "@/lib/tamara";
 
 type FormState = {
   name: string;
   phone: string;
+  email: string;
   city: string;
   address: string;
   notes: string;
@@ -33,6 +36,7 @@ type FormState = {
 const initialForm: FormState = {
   name: "",
   phone: "",
+  email: "",
   city: "",
   address: "",
   notes: "",
@@ -77,6 +81,7 @@ export default function CheckoutPage() {
       ...f,
       name: f.name || user.name || "",
       phone: f.phone || user.phone || "",
+      email: f.email || user.email || "",
     }));
   }, [user]);
 
@@ -141,12 +146,21 @@ export default function CheckoutPage() {
       setError("يرجى تعبئة الاسم ورقم الجوال والعنوان.");
       return;
     }
+    if (paymentMethod === "tamara" && !isValidSaudiMobile(form.phone)) {
+      setError("رقم جوال سعودي غير صالح");
+      return;
+    }
+    if (paymentMethod === "tamara" && !isLikelyEmail(form.email)) {
+      setError("البريد الإلكتروني مطلوب للدفع عبر تمارا.");
+      return;
+    }
 
     setSubmitting(true);
     try {
       const order = await checkoutOrder(
         {
           phone: form.phone.trim(),
+          guest_email: form.email.trim() || undefined,
           payment_method: paymentMethod,
           customer_notes: form.notes.trim() || undefined,
           shipping_address: {
@@ -297,6 +311,26 @@ export default function CheckoutPage() {
                         setForm((f) => ({ ...f, phone: e.target.value }))
                       }
                       placeholder="0551234567"
+                    />
+                    {paymentMethod === "tamara" &&
+                      form.phone.trim() &&
+                      !isValidSaudiMobile(form.phone) && (
+                        <span className="checkout-error">رقم جوال سعودي غير صالح</span>
+                      )}
+                  </label>
+                  <label className="checkout-field">
+                    <span>
+                      البريد الإلكتروني{paymentMethod === "tamara" ? " *" : ""}
+                    </span>
+                    <input
+                      dir="ltr"
+                      type="email"
+                      required={paymentMethod === "tamara"}
+                      value={form.email}
+                      onChange={(e) =>
+                        setForm((f) => ({ ...f, email: e.target.value }))
+                      }
+                      placeholder="name@example.com"
                     />
                   </label>
                   <label className="checkout-field">
@@ -452,6 +486,7 @@ export default function CheckoutPage() {
                     <span>الإجمالي</span>
                     <span>{formatMoney(grandTotal)}</span>
                   </div>
+                  <TamaraPromoWidget amount={grandTotal} />
                 </div>
 
                 {error && <p className="checkout-error">{error}</p>}

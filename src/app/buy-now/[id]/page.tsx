@@ -13,6 +13,7 @@ import {
   PaymentMethodPicker,
   type StorePaymentMethod,
 } from "@/components/PaymentMethodPicker";
+import { TamaraPromoWidget } from "@/components/TamaraWidget";
 import {
   buyNowOrder,
   goToPaymob,
@@ -20,6 +21,7 @@ import {
   orderPaymentError,
   rememberPaymentContext,
 } from "@/lib/commerce";
+import { isLikelyEmail, isValidSaudiMobile } from "@/lib/tamara";
 import { fetchProduct, type Product } from "@/lib/catalog";
 import { validateCoupon, type CouponValidateResult } from "@/lib/coupons";
 
@@ -33,6 +35,7 @@ function BuyNowInner() {
   const [qty, setQty] = useState(Number(search.get("qty") || 1) || 1);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
   const [city, setCity] = useState("");
   const [address, setAddress] = useState("");
   const [notes, setNotes] = useState("");
@@ -73,6 +76,7 @@ function BuyNowInner() {
     if (!user) return;
     setName((n) => n || user.name || "");
     setPhone((p) => p || user.phone || "");
+    setEmail((e) => e || user.email || "");
   }, [user]);
 
   const effective = Number(
@@ -122,6 +126,14 @@ function BuyNowInner() {
       setError("أكمل الاسم والجوال والعنوان.");
       return;
     }
+    if (paymentMethod === "tamara" && !isValidSaudiMobile(phone)) {
+      setError("رقم جوال سعودي غير صالح");
+      return;
+    }
+    if (paymentMethod === "tamara" && !isLikelyEmail(email)) {
+      setError("البريد الإلكتروني مطلوب للدفع عبر تمارا.");
+      return;
+    }
     setSubmitting(true);
     try {
       const order = await buyNowOrder(
@@ -129,6 +141,7 @@ function BuyNowInner() {
           product_id: Number(product.id),
           quantity: qty,
           phone: phone.trim(),
+          guest_email: email.trim() || undefined,
           payment_method: paymentMethod,
           customer_notes: notes.trim() || undefined,
           coupon_code: appliedCoupon?.code || undefined,
@@ -275,6 +288,24 @@ function BuyNowInner() {
                     onChange={(e) => setPhone(e.target.value)}
                     placeholder="0551234567"
                   />
+                  {paymentMethod === "tamara" &&
+                    phone.trim() &&
+                    !isValidSaudiMobile(phone) && (
+                      <span className="checkout-error">رقم جوال سعودي غير صالح</span>
+                    )}
+                </label>
+                <label className="checkout-field">
+                  <span>
+                    البريد الإلكتروني{paymentMethod === "tamara" ? " *" : ""}
+                  </span>
+                  <input
+                    dir="ltr"
+                    type="email"
+                    required={paymentMethod === "tamara"}
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="name@example.com"
+                  />
                 </label>
                 <label className="checkout-field">
                   <span>المدينة</span>
@@ -360,6 +391,7 @@ function BuyNowInner() {
                     <span>الإجمالي</span>
                     <span>{formatMoney(totalAfter)}</span>
                   </div>
+                  <TamaraPromoWidget amount={totalAfter} />
                 </div>
               </div>
 

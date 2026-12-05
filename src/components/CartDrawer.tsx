@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { PageLoader } from "@/components/PageLoader";
+import { TamaraPromoWidget } from "@/components/TamaraWidget";
 import { formatMoney } from "@/lib/api";
 import { useCart } from "@/lib/cart";
 
@@ -200,6 +201,7 @@ export function CartDrawer() {
                 {formatMoney(totalPrice)}
               </span>
             </div>
+            <TamaraPromoWidget amount={totalPrice} />
             <button
               type="button"
               className="btn-shine cart-drawer__checkout"

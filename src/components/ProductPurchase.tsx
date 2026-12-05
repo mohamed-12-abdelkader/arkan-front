@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { TamaraPromoWidget } from "@/components/TamaraWidget";
 import { ApiError, formatMoney } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useCart, type CartProductSnapshot } from "@/lib/cart";
@@ -113,6 +114,7 @@ export function ProductPurchase({
         <p className="product-purchase__note">
           السعر الفعلي بعد الخصم · الدفع عند الاستلام
         </p>
+        <TamaraPromoWidget amount={price} />
       </div>
 
       {isAdmin ? (

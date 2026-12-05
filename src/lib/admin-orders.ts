@@ -59,6 +59,18 @@ export type AdminOrderPayment = {
   created_at?: string;
 };
 
+export type AdminPaymentSummary = {
+  provider?: string | null;
+  method?: string | null;
+  status?: string | null;
+  tamara_order_id?: string | null;
+  tamara_status?: string | null;
+  captured_at?: string | null;
+  cancelled_at?: string | null;
+  last_event?: unknown;
+  order_reference_id?: string | null;
+};
+
 export type AdminOrderDetail = AdminOrderListItem & {
   user_id?: number | null;
   customer_phone?: string | null;
@@ -71,6 +83,7 @@ export type AdminOrderDetail = AdminOrderListItem & {
   items: AdminOrderItem[];
   history: AdminOrderHistory[];
   payments: AdminOrderPayment[];
+  payment?: AdminPaymentSummary | null;
   allowed_next_statuses: string[];
 };
 
@@ -144,6 +157,15 @@ export async function fetchAdminOrders(token: string, query: AdminOrdersQuery = 
 
 export async function fetchAdminOrder(token: string, id: string | number) {
   return apiRequest<AdminOrderDetail>(`/orders/${id}`, { token });
+}
+
+export async function syncAdminOrderPayment(token: string, id: string | number) {
+  return apiRequest<
+    AdminOrderDetail & { paid?: boolean; payment?: AdminPaymentSummary | null }
+  >(`/orders/${id}/payment/sync`, {
+    method: "POST",
+    token,
+  });
 }
 
 export async function updateOrderStatus(

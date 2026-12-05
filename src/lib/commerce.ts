@@ -63,6 +63,7 @@ export type ShippingAddress = {
 
 export type CheckoutPayload = {
   phone: string;
+  guest_email?: string;
   shipping_address: ShippingAddress;
   payment_method?: "cod" | "cash_on_delivery" | "bank_transfer" | "card" | "paymob" | "tamara";
   customer_notes?: string;
