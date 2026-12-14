@@ -626,6 +626,28 @@ export async function updateProduct(
   });
 }
 
+export type ProductImageRow = {
+  id: number;
+  url: string;
+  position?: number;
+};
+
+/** Delete one gallery image — DELETE /products/:id/images/:imageId */
+export async function deleteProductImage(
+  token: string,
+  productId: number,
+  imageId: number,
+) {
+  return apiRequest<{
+    deleted_image_id: number;
+    image: string | null;
+    images: ProductImageRow[];
+  }>(`/products/${productId}/images/${imageId}`, {
+    method: "DELETE",
+    token,
+  });
+}
+
 /** Quick status update via multipart (partial body) */
 export async function updateProductStatus(
   token: string,

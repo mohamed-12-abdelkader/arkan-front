@@ -40,11 +40,6 @@ const OPTIONS: Array<{
   hint: string;
 }> = [
   {
-    value: "cod",
-    title: "الدفع عند الاستلام",
-    hint: "ادفع نقداً أو بالشبكة عند استلام طلبك",
-  },
-  {
     value: "paymob",
     title: "بطاقة مدى / فيزا / ماستركارد",
     hint: "دفع آمن بالبطاقة عبر Paymob",
@@ -55,6 +50,12 @@ const OPTIONS: Array<{
     hint: "قسّمها على 4 دفعات بدون فوائد",
   },
 ];
+
+function firstOnlineMethod(cfg: PaymentMethodsConfig | null): StorePaymentMethod {
+  if (cfg?.paymob) return "paymob";
+  if (cfg?.tamara.enabled) return "tamara";
+  return "paymob";
+}
 
 function tamaraRangeMessage(cfg: PaymentMethodsConfig["tamara"], amount: number) {
   if (cfg.min_amount && amount < cfg.min_amount) {
@@ -92,8 +93,8 @@ export function PaymentMethodPicker({
         if (!cancelled)
           setConfig({
             currency: "SAR",
-            cod: true,
-            paymob: false,
+            cod: false,
+            paymob: true,
             tamara: { enabled: false, min_amount: null, max_amount: null },
           });
       });
@@ -132,8 +133,7 @@ export function PaymentMethodPicker({
   }, [tamaraEnabled, total, digits]);
 
   const visible = OPTIONS.filter((opt) => {
-    if (!config) return opt.value === "cod";
-    if (opt.value === "cod") return config.cod;
+    if (!config) return opt.value === "paymob";
     if (opt.value === "paymob") return config.paymob;
     return config.tamara.enabled;
   });
@@ -144,11 +144,13 @@ export function PaymentMethodPicker({
         (tamaraEligible ? null : "تمارا غير متاحة لهذا الرقم حالياً")
       : null;
 
-  const selectedHidden = config && !visible.some((opt) => opt.value === value);
+  // If the selected method becomes unavailable, fall back to an online method
+  const selectedHidden =
+    value === "cod" || (config != null && !visible.some((opt) => opt.value === value));
   const selectedBlocked = value === "tamara" && Boolean(tamaraBlockedReason);
   useEffect(() => {
-    if (selectedHidden || selectedBlocked) onChange("cod");
-  }, [selectedHidden, selectedBlocked, onChange]);
+    if (selectedHidden || selectedBlocked) onChange(firstOnlineMethod(config));
+  }, [selectedHidden, selectedBlocked, config, onChange]);
 
   return (
     <fieldset className="checkout-pay">

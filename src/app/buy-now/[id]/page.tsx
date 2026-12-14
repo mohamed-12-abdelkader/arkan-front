@@ -44,7 +44,7 @@ function BuyNowInner() {
     useState<CouponValidateResult | null>(null);
   const [couponBusy, setCouponBusy] = useState(false);
   const [couponMsg, setCouponMsg] = useState("");
-  const [paymentMethod, setPaymentMethod] = useState<StorePaymentMethod>("cod");
+  const [paymentMethod, setPaymentMethod] = useState<StorePaymentMethod>("paymob");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [unpaidOrder, setUnpaidOrder] = useState<{

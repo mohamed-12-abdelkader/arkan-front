@@ -60,7 +60,7 @@ export default function CheckoutPage() {
   const [couponInput, setCouponInput] = useState("");
   const [couponBusy, setCouponBusy] = useState(false);
   const [couponMsg, setCouponMsg] = useState("");
-  const [paymentMethod, setPaymentMethod] = useState<StorePaymentMethod>("cod");
+  const [paymentMethod, setPaymentMethod] = useState<StorePaymentMethod>("paymob");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [ready, setReady] = useState(false);
@@ -238,7 +238,7 @@ export default function CheckoutPage() {
                 إتمام الطلب
               </h1>
               <p className="mt-2 text-ink-muted">
-                الدفع عند الاستلام، أو Paymob بحساب المتجر.
+                ادفع بالبطاقة عبر Paymob أو قسّط مع تمارا.
               </p>
             </div>
             {!isAuthenticated && (

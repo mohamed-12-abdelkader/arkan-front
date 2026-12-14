@@ -37,9 +37,57 @@ export function PcBuilder() {
   const [catalog, setCatalog] = useState<BuildCatalog | null>(null);
   const [build, setBuild] = useState<BuildState | null>(null);
   const [activeSlot, setActiveSlot] = useState<BuildSlot | null>(null);
+  const [optionQuery, setOptionQuery] = useState("");
+  const [brandFilter, setBrandFilter] = useState<number | "">("");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+
+  function openSlot(slot: BuildSlot) {
+    setOptionQuery("");
+    setBrandFilter("");
+    setActiveSlot(slot);
+  }
+
+  const filteredOptions = useMemo(() => {
+    if (!activeSlot) return [];
+    const q = optionQuery.trim().toLowerCase();
+    return activeSlot.options.filter((option) => {
+      if (brandFilter !== "" && Number(option.brand_id) !== Number(brandFilter)) {
+        return false;
+      }
+      if (!q) return true;
+      const haystack = [
+        option.name,
+        option.sku,
+        option.brand_name,
+        option.description,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      return haystack.includes(q);
+    });
+  }, [activeSlot, optionQuery, brandFilter]);
+
+  const slotBrands = useMemo(() => {
+    if (!activeSlot) return [];
+    if (activeSlot.brands?.length) return activeSlot.brands;
+    const map = new Map<number, { id: number; name: string; products_count: number }>();
+    for (const option of activeSlot.options) {
+      if (!option.brand_id || !option.brand_name) continue;
+      const existing = map.get(option.brand_id);
+      if (existing) existing.products_count += 1;
+      else {
+        map.set(option.brand_id, {
+          id: option.brand_id,
+          name: option.brand_name,
+          products_count: 1,
+        });
+      }
+    }
+    return [...map.values()].sort((a, b) => a.name.localeCompare(b.name, "ar"));
+  }, [activeSlot]);
 
   useEffect(() => {
     let cancelled = false;
@@ -191,12 +239,26 @@ export function PcBuilder() {
             {catalog.slots.map((slot) => {
               const line = lineForSlot(build.items || [], slot.id);
               const lineTotal = line ? Number(line.unit_price) * line.quantity : 0;
+              const selectedOption = line
+                ? slot.options.find((option) => option.id === line.product_id)
+                : null;
               return (
                 <tr key={slot.id} className="border-t border-line">
                   <td className="px-4 py-4">
                     <p className="font-semibold text-ink">{line?.name || slot.name}</p>
                     <p className="mt-1 text-xs text-ink-muted">
-                      {line ? slot.name : slot.is_required ? "مطلوب" : "اختياري"}
+                      {line
+                        ? [
+                            slot.name,
+                            selectedOption?.brand_name
+                              ? `براند: ${selectedOption.brand_name}`
+                              : null,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")
+                        : slot.is_required
+                          ? "مطلوب"
+                          : "اختياري"}
                     </p>
                   </td>
                   <td className="px-3 py-4 text-center">
@@ -226,7 +288,7 @@ export function PcBuilder() {
                       <button
                         type="button"
                         disabled={busy || slot.options.length === 0}
-                        onClick={() => setActiveSlot(slot)}
+                        onClick={() => openSlot(slot)}
                         className="rounded-lg border border-brand px-3 py-1.5 text-xs font-bold text-brand disabled:opacity-50"
                       >
                         {line ? "تغيير" : "اختر"}
@@ -256,7 +318,9 @@ export function PcBuilder() {
             <div className="mb-4 flex items-start justify-between gap-3">
               <div>
                 <h2 className="font-display text-xl font-bold text-ink">{activeSlot.name}</h2>
-                <p className="text-sm text-ink-muted">اختر قطعة من المتوفر</p>
+                <p className="text-sm text-ink-muted">
+                  ابحث بالاسم أو اختر براند القطعة التي تحتاجها
+                </p>
               </div>
               <button
                 type="button"
@@ -266,38 +330,84 @@ export function PcBuilder() {
                 إغلاق
               </button>
             </div>
-            <ul className="space-y-3">
-              {activeSlot.options.map((option) => (
-                <li
-                  key={option.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line px-4 py-3"
+
+            <div className="mb-4 grid gap-3 sm:grid-cols-[1fr_220px]">
+              <label className="checkout-field">
+                <span>بحث</span>
+                <input
+                  value={optionQuery}
+                  onChange={(event) => setOptionQuery(event.target.value)}
+                  placeholder="اسم القطعة أو البراند أو SKU"
+                />
+              </label>
+              <label className="checkout-field">
+                <span>البراند</span>
+                <select
+                  value={brandFilter === "" ? "" : String(brandFilter)}
+                  onChange={(event) =>
+                    setBrandFilter(event.target.value ? Number(event.target.value) : "")
+                  }
                 >
-                  <div>
-                    <p className="font-semibold text-ink">{option.name}</p>
-                    <p className="text-xs text-ink-muted">
-                      {option.available_stock > 0 ? "متوفر" : "نفد"}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <span className="font-bold text-accent">{formatMoney(option.effective_price)}</span>
-                    <button
-                      type="button"
-                      disabled={busy || option.available_stock <= 0}
-                      onClick={() =>
-                        run(async () => {
-                          const next = await chooseComponent(build.id, activeSlot.id, option.id);
-                          setActiveSlot(null);
-                          return next;
-                        })
-                      }
-                      className="rounded-lg bg-brand px-3 py-1.5 text-xs font-bold text-white disabled:opacity-50"
-                    >
-                      اختيار
-                    </button>
-                  </div>
-                </li>
-              ))}
-            </ul>
+                  <option value="">كل البراندات</option>
+                  {slotBrands.map((brand) => (
+                    <option key={brand.id} value={brand.id}>
+                      {brand.name}
+                      {"products_count" in brand ? ` (${brand.products_count})` : ""}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+
+            {filteredOptions.length === 0 ? (
+              <p className="rounded-xl border border-line px-4 py-6 text-center text-sm text-ink-muted">
+                لا توجد قطع مطابقة للبحث أو البراند المحدد
+              </p>
+            ) : (
+              <ul className="space-y-3">
+                {filteredOptions.map((option) => (
+                  <li
+                    key={option.id}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line px-4 py-3"
+                  >
+                    <div>
+                      <p className="font-semibold text-ink">{option.name}</p>
+                      <p className="text-xs text-ink-muted">
+                        {[
+                          option.brand_name ? `براند: ${option.brand_name}` : null,
+                          option.available_stock > 0 ? "متوفر" : "نفد",
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <span className="font-bold text-accent">
+                        {formatMoney(option.effective_price)}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={busy || option.available_stock <= 0}
+                        onClick={() =>
+                          run(async () => {
+                            const next = await chooseComponent(
+                              build.id,
+                              activeSlot.id,
+                              option.id,
+                            );
+                            setActiveSlot(null);
+                            return next;
+                          })
+                        }
+                        className="rounded-lg bg-brand px-3 py-1.5 text-xs font-bold text-white disabled:opacity-50"
+                      >
+                        اختيار
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
         </div>
       )}

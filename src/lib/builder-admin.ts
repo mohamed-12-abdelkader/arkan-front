@@ -24,6 +24,10 @@ export type BuilderComponent = {
   component_type: ComponentType;
   is_active: boolean;
   available_stock: number;
+  brand_id?: number | null;
+  brand_name?: string | null;
+  brand_slug?: string | null;
+  brand_logo?: string | null;
 };
 
 export type ComponentInput = {
@@ -33,6 +37,7 @@ export type ComponentInput = {
   stock: number;
   description?: string;
   sku?: string;
+  brand_id?: number | null;
   specs?: Record<string, string | number | boolean>;
   is_active?: boolean;
 };

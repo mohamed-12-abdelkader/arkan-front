@@ -14,10 +14,12 @@ import {
   type BuilderComponent,
   type ComponentType,
 } from "@/lib/builder-admin";
+import { fetchBrands, type Brand } from "@/lib/catalog";
 
 type FormState = {
   name: string;
   component_type: ComponentType;
+  brand_id: string;
   price: string;
   stock: string;
   description: string;
@@ -27,6 +29,7 @@ type FormState = {
 const emptyForm = (): FormState => ({
   name: "",
   component_type: "cpu",
+  brand_id: "",
   price: "",
   stock: "10",
   description: "",
@@ -48,6 +51,7 @@ function money(value: string | number) {
 export default function AdminComponentsPage() {
   const { accessToken } = useAuth();
   const [items, setItems] = useState<BuilderComponent[]>([]);
+  const [brands, setBrands] = useState<Brand[]>([]);
   const [filter, setFilter] = useState<ComponentType | "">("");
   const [form, setForm] = useState<FormState>(emptyForm);
   const [editing, setEditing] = useState<BuilderComponent | null>(null);
@@ -61,7 +65,12 @@ export default function AdminComponentsPage() {
     setLoading(true);
     setError("");
     try {
-      setItems(await fetchComponents(accessToken));
+      const [components, brandsRes] = await Promise.all([
+        fetchComponents(accessToken),
+        fetchBrands(accessToken, { limit: 100, is_active: "true" }),
+      ]);
+      setItems(components);
+      setBrands(brandsRes.data || []);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "تعذر تحميل المكونات");
     } finally {
@@ -91,6 +100,7 @@ export default function AdminComponentsPage() {
     setForm({
       name: item.name,
       component_type: item.component_type,
+      brand_id: item.brand_id ? String(item.brand_id) : "",
       price: String(item.price),
       stock: String(item.stock),
       description: item.description || "",
@@ -113,6 +123,7 @@ export default function AdminComponentsPage() {
     const input = {
       name: form.name.trim(),
       component_type: form.component_type,
+      brand_id: form.brand_id ? Number(form.brand_id) : null,
       price: Number(form.price),
       stock: Number(form.stock || 0),
       description: form.description.trim(),
@@ -227,6 +238,20 @@ export default function AdminComponentsPage() {
             </select>
           </label>
           <label className="checkout-field">
+            <span>البراند</span>
+            <select
+              value={form.brand_id}
+              onChange={(event) => setForm({ ...form, brand_id: event.target.value })}
+            >
+              <option value="">بدون براند</option>
+              {brands.map((brand) => (
+                <option key={brand.id} value={brand.id}>
+                  {brand.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="checkout-field">
             <span>السعر</span>
             <input
               required
@@ -324,6 +349,7 @@ export default function AdminComponentsPage() {
               <tr>
                 <th>المكوّن</th>
                 <th>النوع</th>
+                <th>البراند</th>
                 <th>السعر</th>
                 <th>المخزون</th>
                 <th>إجراء</th>
@@ -332,7 +358,7 @@ export default function AdminComponentsPage() {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={5}>
+                  <td colSpan={6}>
                     <div className="cat-empty">
                       <PageLoader variant="inline" label="جاري تحميل المكونات" />
                     </div>
@@ -340,7 +366,7 @@ export default function AdminComponentsPage() {
                 </tr>
               ) : visible.length === 0 ? (
                 <tr>
-                  <td colSpan={5}>
+                  <td colSpan={6}>
                     <div className="cat-empty">لا توجد مكونات في هذا النوع</div>
                   </td>
                 </tr>
@@ -358,6 +384,7 @@ export default function AdminComponentsPage() {
                         {typeLabel(item.component_type)}
                       </span>
                     </td>
+                    <td className="text-ink-muted">{item.brand_name || "—"}</td>
                     <td className="font-bold text-accent">{money(item.price)}</td>
                     <td>
                       <span

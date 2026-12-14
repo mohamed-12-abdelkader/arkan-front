@@ -15,6 +15,7 @@ import { useAuth } from "@/lib/auth";
 import {
   buildProductFormData,
   createProduct,
+  deleteProductImage,
   fetchBrands,
   fetchCategoryTree,
   fetchProduct,
@@ -22,8 +23,15 @@ import {
   updateProduct,
   type Brand,
   type ProductFormFields,
+  type ProductImageRow,
   type ProductStatus,
 } from "@/lib/catalog";
+
+type ExistingImage = {
+  id: number | null;
+  url: string;
+  preview: string;
+};
 
 type Props = {
   productId?: string;
@@ -54,10 +62,12 @@ export function ProductForm({ productId }: Props) {
   const [brands, setBrands] = useState<Brand[]>([]);
   const [files, setFiles] = useState<File[]>([]);
   const [previews, setPreviews] = useState<string[]>([]);
-  const [existingImages, setExistingImages] = useState<string[]>([]);
+  const [existingImages, setExistingImages] = useState<ExistingImage[]>([]);
   const [loading, setLoading] = useState(!!productId);
   const [saving, setSaving] = useState(false);
+  const [deletingImageId, setDeletingImageId] = useState<number | null>(null);
   const [error, setError] = useState("");
+  const [okMsg, setOkMsg] = useState("");
 
   useEffect(() => {
     if (!accessToken) return;
@@ -99,15 +109,24 @@ export function ProductForm({ productId }: Props) {
           status: (p.status as ProductStatus) || "active",
         });
 
-        const urls: string[] = [];
+        const gallery: ExistingImage[] = [];
         if (p.images?.length) {
           for (const img of p.images) {
-            if (img.url) urls.push(mediaUrl(img.url));
+            if (!img.url) continue;
+            gallery.push({
+              id: typeof img.id === "number" ? img.id : null,
+              url: img.url,
+              preview: mediaUrl(img.url),
+            });
           }
         } else if (p.image) {
-          urls.push(mediaUrl(p.image));
+          gallery.push({
+            id: null,
+            url: p.image,
+            preview: mediaUrl(p.image),
+          });
         }
-        setExistingImages(urls);
+        setExistingImages(gallery);
       } catch (err) {
         setError(err instanceof ApiError ? err.message : "تعذر تحميل المنتج");
       } finally {
@@ -131,11 +150,49 @@ export function ProductForm({ productId }: Props) {
 
   const onFilesChange = (e: ChangeEvent<HTMLInputElement>) => {
     const list = e.target.files ? Array.from(e.target.files) : [];
-    setFiles(list);
+    if (!list.length) return;
+    setFiles((prev) => {
+      const merged = [...prev, ...list];
+      // Backend allows up to 10 files per request
+      return merged.slice(0, 10);
+    });
+    setOkMsg("");
+    // Allow selecting the same file again later
+    e.target.value = "";
   };
 
   const removeFile = (index: number) => {
     setFiles((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  const removeExistingImage = async (img: ExistingImage) => {
+    if (!canManage || !accessToken || !productId) return;
+
+    // Cover-only fallback without gallery id: remove from UI only (no API row)
+    if (img.id == null) {
+      setExistingImages((prev) => prev.filter((x) => x.preview !== img.preview));
+      return;
+    }
+
+    if (!window.confirm("حذف هذه الصورة من المنتج؟")) return;
+
+    setDeletingImageId(img.id);
+    setError("");
+    setOkMsg("");
+    try {
+      const res = await deleteProductImage(accessToken, Number(productId), img.id);
+      const next = (res.images || []).map((row: ProductImageRow) => ({
+        id: row.id,
+        url: row.url,
+        preview: mediaUrl(row.url),
+      }));
+      setExistingImages(next);
+      setOkMsg("تم حذف الصورة");
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "تعذر حذف الصورة");
+    } finally {
+      setDeletingImageId(null);
+    }
   };
 
   const onSubmit = async (e: FormEvent) => {
@@ -188,6 +245,7 @@ export function ProductForm({ productId }: Props) {
         <p className="admin-hint">حسابك لا يملك صلاحية `products.manage`.</p>
       )}
       {error && <p className="checkout-error">{error}</p>}
+      {okMsg && <p className="admin-success">{okMsg}</p>}
 
       <section className="admin-panel">
         <div className="admin-form-grid">
@@ -345,19 +403,42 @@ export function ProductForm({ productId }: Props) {
                 disabled={!canManage}
               />
               <span className="product-upload__box">
-                <strong>اختر صورًا من الجهاز</strong>
-                <em>يمكن رفع أكثر من صورة — تُحفظ في uploads/products</em>
+                <strong>
+                  {isEdit ? "أضف صورًا جديدة للمنتج" : "اختر صورًا من الجهاز"}
+                </strong>
+                <em>
+                  {isEdit
+                    ? "الصور القديمة تبقى كما هي — الجديدة تُضاف للمعرض فقط"
+                    : "يمكن رفع أكثر من صورة — تُحفظ في uploads/products"}
+                </em>
               </span>
             </label>
 
-            {isEdit && existingImages.length > 0 && files.length === 0 && (
+            {isEdit && existingImages.length > 0 && (
               <div className="product-upload__preview">
-                <p className="product-upload__label">الصور الحالية</p>
+                <p className="product-upload__label">
+                  الصور الحالية ({existingImages.length})
+                </p>
                 <div className="product-upload__grid">
-                  {existingImages.map((src) => (
-                    <div key={src} className="product-upload__thumb">
+                  {existingImages.map((img) => (
+                    <div
+                      key={img.id != null ? `img-${img.id}` : img.preview}
+                      className="product-upload__thumb"
+                    >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={src} alt="" />
+                      <img src={img.preview} alt="" />
+                      {canManage && img.id != null ? (
+                        <button
+                          type="button"
+                          className="product-upload__remove"
+                          disabled={deletingImageId === img.id}
+                          onClick={() => void removeExistingImage(img)}
+                          aria-label="حذف الصورة"
+                          title="حذف الصورة"
+                        >
+                          {deletingImageId === img.id ? "…" : "×"}
+                        </button>
+                      ) : null}
                     </div>
                   ))}
                 </div>
@@ -367,7 +448,7 @@ export function ProductForm({ productId }: Props) {
             {previews.length > 0 && (
               <div className="product-upload__preview">
                 <p className="product-upload__label">
-                  صور جديدة ({previews.length})
+                  صور جديدة بانتظار الحفظ ({previews.length})
                 </p>
                 <div className="product-upload__grid">
                   {previews.map((src, i) => (
@@ -378,7 +459,7 @@ export function ProductForm({ productId }: Props) {
                         type="button"
                         className="product-upload__remove"
                         onClick={() => removeFile(i)}
-                        aria-label="إزالة الصورة"
+                        aria-label="إلغاء هذه الصورة"
                       >
                         ×
                       </button>

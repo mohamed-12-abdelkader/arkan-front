@@ -3,6 +3,14 @@ import { readGuestToken, writeGuestToken } from "@/lib/commerce";
 
 const BUILD_KEY = "arkan-pc-build-id";
 
+export type BuildBrandFacet = {
+  id: number;
+  name: string;
+  slug?: string | null;
+  logo?: string | null;
+  products_count: number;
+};
+
 export type BuildOption = {
   id: number;
   name: string;
@@ -13,6 +21,10 @@ export type BuildOption = {
   image?: string | null;
   description?: string | null;
   component_type: string;
+  brand_id?: number | null;
+  brand_name?: string | null;
+  brand_slug?: string | null;
+  brand_logo?: string | null;
 };
 
 export type BuildSlot = {
@@ -22,6 +34,7 @@ export type BuildSlot = {
   is_required: boolean;
   allow_multiple: boolean;
   max_quantity: number;
+  brands?: BuildBrandFacet[];
   options: BuildOption[];
 };
 

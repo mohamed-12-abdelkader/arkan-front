@@ -112,7 +112,7 @@ export function ProductPurchase({
           )}
         </div>
         <p className="product-purchase__note">
-          السعر الفعلي بعد الخصم · الدفع عند الاستلام
+          السعر الفعلي بعد الخصم · دفع إلكتروني آمن
         </p>
         <TamaraPromoWidget amount={price} />
       </div>
