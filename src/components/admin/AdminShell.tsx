@@ -8,6 +8,7 @@ import { logoSrc } from "@/data/mock";
 import { useAuth } from "@/lib/auth";
 import { ThemeToggle } from "@/lib/theme";
 import { PageLoader } from "@/components/PageLoader";
+import { AdminNotifications } from "@/components/admin/AdminNotifications";
 
 const navItems = [
   { href: "/admin", label: "نظرة عامة", icon: "overview" },
@@ -285,6 +286,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
             </div>
           </div>
           <div className="admin-topbar__actions">
+            <AdminNotifications variant="admin" />
             <ThemeToggle className="theme-toggle" />
             <Link href="/admin/products/new" className="admin-store-link admin-store-link--accent">
               <span className="admin-store-link__full">منتج جديد</span>

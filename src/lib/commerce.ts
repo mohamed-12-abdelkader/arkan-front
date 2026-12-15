@@ -463,7 +463,7 @@ export function statusLabelAr(status: string) {
     cancelled: "ملغي",
     return_requested: "طلب إرجاع",
     returned: "مُرجع",
-    pending: "بانتظار الدفع",
+    pending: "جديد",
     pending_payment: "بانتظار الدفع",
   };
   return map[status] || status;

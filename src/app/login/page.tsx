@@ -51,6 +51,7 @@ function LoginForm() {
           ? err.message
           : "تعذر تسجيل الدخول. تأكد من تشغيل الباك اند.";
       setError(message);
+    } finally {
       setSubmitting(false);
     }
   };

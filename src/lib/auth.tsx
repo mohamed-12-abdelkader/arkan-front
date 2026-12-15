@@ -125,9 +125,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setLoading(false);
   }, []);
 
-  /** Auto logout when access token reaches its expiry time. */
+  /**
+   * Auto logout when access token expires.
+   * Browsers clamp setTimeout to ~24.8 days — a larger delay can fire
+   * immediately and wipe a fresh 90-day session right after login.
+   */
   useEffect(() => {
     if (!session?.accessToken) return;
+
+    const MAX_TIMEOUT_MS = 2_147_483_647;
+    const CHECK_EVERY_MS = 60 * 60 * 1000; // hourly while tab is open
+
+    const logoutIfExpired = () => {
+      const token = sessionRef.current?.accessToken;
+      if (!token) return;
+      if (isTokenExpired(token, 0)) clearLocalSession();
+    };
 
     const expMs = getTokenExpiryMs(session.accessToken);
     if (expMs == null) return;
@@ -138,11 +151,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    const timer = window.setTimeout(() => {
-      clearLocalSession();
-    }, remaining);
+    const timers: number[] = [];
+    if (remaining <= MAX_TIMEOUT_MS) {
+      timers.push(
+        window.setTimeout(() => {
+          clearLocalSession();
+        }, remaining),
+      );
+    } else {
+      timers.push(window.setInterval(logoutIfExpired, CHECK_EVERY_MS));
+    }
 
-    return () => window.clearTimeout(timer);
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") logoutIfExpired();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+
+    return () => {
+      for (const id of timers) {
+        window.clearTimeout(id);
+        window.clearInterval(id);
+      }
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
   }, [session?.accessToken, clearLocalSession]);
 
   /** Logout when any API call returns 401 (expired / invalid session). */

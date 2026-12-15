@@ -13,6 +13,7 @@ import {
   type NavCategory,
 } from "@/lib/catalog";
 import { ThemeToggle } from "@/lib/theme";
+import { AdminNotifications } from "@/components/admin/AdminNotifications";
 
 type NavbarProps = {
   categories?: NavCategory[];
@@ -252,6 +253,7 @@ export function Navbar({ categories: seedCategories = [] }: NavbarProps) {
         </nav>
 
         <div className="flex items-center gap-1.5 sm:gap-2">
+          {canAccessDashboard ? <AdminNotifications variant="store" /> : null}
           <ThemeToggle />
           <div className="nav-profile relative">
             <button

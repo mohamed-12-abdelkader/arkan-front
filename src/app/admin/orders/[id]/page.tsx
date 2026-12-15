@@ -279,7 +279,10 @@ export default function AdminOrderDetailPage() {
 
   const onStatusSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!accessToken || !canManage || !order || !nextStatus) return;
+    if (!accessToken || !canManage || !order || !nextStatus) {
+      if (!nextStatus) setError("اختر الحالة التالية أولاً");
+      return;
+    }
     setStatusBusy(true);
     setError("");
     setSuccess("");
@@ -288,10 +291,24 @@ export default function AdminOrderDetailPage() {
         status: nextStatus,
         note: statusNote.trim() || undefined,
       });
+      setOrder((prev) =>
+        prev
+          ? {
+              ...prev,
+              ...updated,
+              items: updated.items ?? prev.items,
+              history: updated.history ?? prev.history,
+              payments: updated.payments ?? prev.payments,
+              allowed_next_statuses:
+                updated.allowed_next_statuses ?? prev.allowed_next_statuses,
+            }
+          : updated,
+      );
+      setNextStatus(updated.allowed_next_statuses?.[0] || "");
       setSuccess(`تم تحديث الحالة إلى: ${statusLabel(updated.status)}`);
       setStatusNote("");
-      await load();
       if (updated.payment_warning) setError(updated.payment_warning);
+      await load();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "تعذر تحديث الحالة");
     } finally {

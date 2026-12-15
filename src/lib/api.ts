@@ -230,7 +230,8 @@ export function formatDateTime(value: string) {
 }
 
 export const orderStatusLabels: Record<string, string> = {
-  pending: "بانتظار الدفع",
+  // After place/pay: waiting for WhatsApp confirm handoff — NOT unpaid
+  pending: "جديد",
   pending_payment: "بانتظار الدفع",
   awaiting_confirmation: "بانتظار تأكيد واتساب",
   confirmed: "تم التأكيد",
