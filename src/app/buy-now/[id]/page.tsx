@@ -21,7 +21,11 @@ import {
   orderPaymentError,
   rememberPaymentContext,
 } from "@/lib/commerce";
-import { isLikelyEmail, isValidSaudiMobile } from "@/lib/tamara";
+import {
+  fetchInstallmentsEligibility,
+  isLikelyEmail,
+  isValidSaudiMobile,
+} from "@/lib/tamara";
 import { fetchProduct, type Product } from "@/lib/catalog";
 import { validateCoupon, type CouponValidateResult } from "@/lib/coupons";
 
@@ -45,6 +49,10 @@ function BuyNowInner() {
   const [couponBusy, setCouponBusy] = useState(false);
   const [couponMsg, setCouponMsg] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<StorePaymentMethod>("paymob");
+  const [installmentsAllowed, setInstallmentsAllowed] = useState(true);
+  const [installmentsBlockedReason, setInstallmentsBlockedReason] = useState<
+    string | null
+  >(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [unpaidOrder, setUnpaidOrder] = useState<{
@@ -67,6 +75,27 @@ function BuyNowInner() {
         }
       }
     })();
+    return () => {
+      cancelled = true;
+    };
+  }, [params.id]);
+
+  useEffect(() => {
+    const productId = Number(params.id);
+    if (!Number.isFinite(productId) || productId <= 0) return;
+    let cancelled = false;
+    fetchInstallmentsEligibility({ product_id: productId })
+      .then((res) => {
+        if (cancelled) return;
+        setInstallmentsAllowed(res.allowed !== false);
+        setInstallmentsBlockedReason(res.allowed === false ? res.message : null);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setInstallmentsAllowed(true);
+          setInstallmentsBlockedReason(null);
+        }
+      });
     return () => {
       cancelled = true;
     };
@@ -391,7 +420,9 @@ function BuyNowInner() {
                     <span>الإجمالي</span>
                     <span>{formatMoney(totalAfter)}</span>
                   </div>
-                  <TamaraPromoWidget amount={totalAfter} />
+                  {installmentsAllowed ? (
+                    <TamaraPromoWidget amount={totalAfter} />
+                  ) : null}
                 </div>
               </div>
 
@@ -400,6 +431,8 @@ function BuyNowInner() {
                 onChange={setPaymentMethod}
                 amount={totalAfter}
                 phone={phone}
+                installmentsAllowed={installmentsAllowed}
+                installmentsBlockedReason={installmentsBlockedReason}
               />
 
               {error && <p className="checkout-error">{error}</p>}

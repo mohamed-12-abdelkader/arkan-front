@@ -20,9 +20,14 @@ import {
   goToPaymob,
   orderCheckoutUrl,
   orderPaymentError,
+  readGuestToken,
   rememberPaymentContext,
 } from "@/lib/commerce";
-import { isLikelyEmail, isValidSaudiMobile } from "@/lib/tamara";
+import {
+  fetchInstallmentsEligibility,
+  isLikelyEmail,
+  isValidSaudiMobile,
+} from "@/lib/tamara";
 
 type FormState = {
   name: string;
@@ -61,6 +66,10 @@ export default function CheckoutPage() {
   const [couponBusy, setCouponBusy] = useState(false);
   const [couponMsg, setCouponMsg] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<StorePaymentMethod>("paymob");
+  const [installmentsAllowed, setInstallmentsAllowed] = useState(true);
+  const [installmentsBlockedReason, setInstallmentsBlockedReason] = useState<
+    string | null
+  >(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [ready, setReady] = useState(false);
@@ -74,6 +83,26 @@ export default function CheckoutPage() {
     closeCart();
     void refreshCart().finally(() => setReady(true));
   }, [closeCart, refreshCart]);
+
+  useEffect(() => {
+    if (!ready) return;
+    let cancelled = false;
+    fetchInstallmentsEligibility({ guest_token: readGuestToken() })
+      .then((res) => {
+        if (cancelled) return;
+        setInstallmentsAllowed(res.allowed !== false);
+        setInstallmentsBlockedReason(res.allowed === false ? res.message : null);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setInstallmentsAllowed(true);
+          setInstallmentsBlockedReason(null);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [ready, lines.length]);
 
   useEffect(() => {
     if (!user) return;
@@ -373,6 +402,8 @@ export default function CheckoutPage() {
                   onChange={setPaymentMethod}
                   amount={grandTotal}
                   phone={form.phone}
+                  installmentsAllowed={installmentsAllowed}
+                  installmentsBlockedReason={installmentsBlockedReason}
                 />
               </section>
 
@@ -486,7 +517,9 @@ export default function CheckoutPage() {
                     <span>الإجمالي</span>
                     <span>{formatMoney(grandTotal)}</span>
                   </div>
-                  <TamaraPromoWidget amount={grandTotal} />
+                  {installmentsAllowed ? (
+                    <TamaraPromoWidget amount={grandTotal} />
+                  ) : null}
                 </div>
 
                 {error && <p className="checkout-error">{error}</p>}

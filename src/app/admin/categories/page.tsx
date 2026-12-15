@@ -24,6 +24,7 @@ const emptyForm: CategoryFormFields = {
   display_order: 0,
   is_featured: false,
   is_active: true,
+  installments_enabled: true,
 };
 
 function Icon({
@@ -305,6 +306,7 @@ export default function AdminCategoriesPage() {
       display_order: cat.display_order ?? 0,
       is_featured: !!cat.is_featured,
       is_active: cat.is_active !== false,
+      installments_enabled: cat.installments_enabled !== false,
     });
     setImageFile(null);
     setModalOpen(true);
@@ -326,6 +328,7 @@ export default function AdminCategoriesPage() {
           display_order: Number(form.display_order) || 0,
           is_featured: !!form.is_featured,
           is_active: !!form.is_active,
+          installments_enabled: form.installments_enabled !== false,
         },
         imageFile,
       );
@@ -490,13 +493,14 @@ export default function AdminCategoriesPage() {
                   <th>الأب</th>
                   <th>الترتيب</th>
                   <th>الحالة</th>
+                  <th>التقسيط</th>
                   <th>إجراءات</th>
                 </tr>
               </thead>
               <tbody>
                 {loading ? (
                   <tr>
-                    <td colSpan={6}>
+                    <td colSpan={7}>
                       <div className="cat-empty">
                         <PageLoader variant="inline" label="جاري تحميل الأصناف" />
                       </div>
@@ -504,7 +508,7 @@ export default function AdminCategoriesPage() {
                   </tr>
                 ) : items.length === 0 ? (
                   <tr>
-                    <td colSpan={6}>
+                    <td colSpan={7}>
                       <div className="cat-empty">
                         <Icon name="folder" size={28} />
                         <p>لا توجد أصناف مطابقة</p>
@@ -575,6 +579,19 @@ export default function AdminCategoriesPage() {
                           >
                             <span className="cat-status__dot" />
                             {cat.is_active === false ? "غير نشط" : "نشط"}
+                          </span>
+                        </td>
+                        <td>
+                          <span
+                            className={`cat-status ${
+                              cat.installments_enabled === false ? "is-off" : "is-on"
+                            }`}
+                            title="شركات التقسيط (تمارا / Tabby)"
+                          >
+                            <span className="cat-status__dot" />
+                            {cat.installments_enabled === false
+                              ? "تقسيط متوقف"
+                              : "تقسيط مفعّل"}
                           </span>
                         </td>
                         <td>
@@ -818,6 +835,23 @@ export default function AdminCategoriesPage() {
                 <Icon name="check" size={14} />
                 نشط
               </label>
+              <label className="admin-check">
+                <input
+                  type="checkbox"
+                  checked={form.installments_enabled !== false}
+                  onChange={(e) =>
+                    setForm((f) => ({
+                      ...f,
+                      installments_enabled: e.target.checked,
+                    }))
+                  }
+                />
+                <Icon name="check" size={14} />
+                التقسيط مفعّل (تمارا / Tabby)
+              </label>
+              <p className="text-xs text-ink-muted sm:col-span-2">
+                عند الإيقاف لن تظهر شركات التقسيط لمنتجات هذا التصنيف، ولن يُسمح بإنشاء جلسة تقسيط من السيرفر.
+              </p>
             </div>
 
             <div className="admin-modal__actions">

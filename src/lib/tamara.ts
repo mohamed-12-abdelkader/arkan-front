@@ -20,6 +20,13 @@ export type PaymentMethodsConfig = {
   tamara: TamaraMethodsConfig;
 };
 
+export type InstallmentsEligibility = {
+  allowed: boolean;
+  message: string | null;
+  blocked_categories: Array<{ id: number; name: string }>;
+  guest_token?: string | null;
+};
+
 let cachedConfig: Promise<PaymentMethodsConfig> | null = null;
 
 export function loadPaymentMethods() {
@@ -32,6 +39,21 @@ export function loadPaymentMethods() {
     );
   }
   return cachedConfig;
+}
+
+/** Category-level BNPL gate for cart or a single product/build. */
+export function fetchInstallmentsEligibility(query?: {
+  guest_token?: string | null;
+  product_id?: number;
+  build_id?: number;
+}) {
+  return apiRequest<InstallmentsEligibility>("/payments/installments-eligibility", {
+    query: {
+      guest_token: query?.guest_token || undefined,
+      product_id: query?.product_id,
+      build_id: query?.build_id,
+    },
+  });
 }
 
 export function normalizeSaudiMobile(raw: string) {

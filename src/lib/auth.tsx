@@ -6,12 +6,14 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
 import { apiRequest, ApiError } from "@/lib/api";
 
 const AUTH_KEY = "arkan-auth";
+const UNAUTHORIZED_EVENT = "arkan:unauthorized";
 
 export type AuthUser = {
   id: number | string;
@@ -56,12 +58,36 @@ type LoginResponse = {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+/** Read JWT `exp` (ms). Returns null if the token cannot be decoded. */
+function getTokenExpiryMs(token: string): number | null {
+  try {
+    const parts = token.split(".");
+    if (parts.length < 2) return null;
+    const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), "=");
+    const payload = JSON.parse(atob(padded)) as { exp?: number };
+    return typeof payload.exp === "number" ? payload.exp * 1000 : null;
+  } catch {
+    return null;
+  }
+}
+
+function isTokenExpired(token: string, skewMs = 5_000) {
+  const exp = getTokenExpiryMs(token);
+  if (exp == null) return false;
+  return Date.now() >= exp - skewMs;
+}
+
 function readSession(): AuthSession | null {
   try {
     const raw = localStorage.getItem(AUTH_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as AuthSession;
     if (!parsed?.accessToken || !parsed?.user) return null;
+    if (isTokenExpired(parsed.accessToken)) {
+      localStorage.removeItem(AUTH_KEY);
+      return null;
+    }
     return parsed;
   } catch {
     return null;
@@ -86,11 +112,48 @@ function canUseDashboard(user: AuthUser | null) {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<AuthSession | null>(null);
   const [loading, setLoading] = useState(true);
+  const sessionRef = useRef<AuthSession | null>(null);
+  sessionRef.current = session;
+
+  const clearLocalSession = useCallback(() => {
+    writeSession(null);
+    setSession(null);
+  }, []);
 
   useEffect(() => {
     setSession(readSession());
     setLoading(false);
   }, []);
+
+  /** Auto logout when access token reaches its expiry time. */
+  useEffect(() => {
+    if (!session?.accessToken) return;
+
+    const expMs = getTokenExpiryMs(session.accessToken);
+    if (expMs == null) return;
+
+    const remaining = expMs - Date.now();
+    if (remaining <= 0) {
+      clearLocalSession();
+      return;
+    }
+
+    const timer = window.setTimeout(() => {
+      clearLocalSession();
+    }, remaining);
+
+    return () => window.clearTimeout(timer);
+  }, [session?.accessToken, clearLocalSession]);
+
+  /** Logout when any API call returns 401 (expired / invalid session). */
+  useEffect(() => {
+    const onUnauthorized = () => {
+      if (!sessionRef.current?.accessToken) return;
+      clearLocalSession();
+    };
+    window.addEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
+    return () => window.removeEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
+  }, [clearLocalSession]);
 
   const applyAuthResponse = useCallback((data: LoginResponse) => {
     const next: AuthSession = {
@@ -145,10 +208,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const logout = useCallback(async () => {
-    const token = session?.accessToken;
-    const refresh = session?.refreshToken;
+    const token = sessionRef.current?.accessToken;
+    const refresh = sessionRef.current?.refreshToken;
     try {
-      if (token) {
+      if (token && !isTokenExpired(token)) {
         await apiRequest("/logout", {
           method: "POST",
           token,
@@ -158,10 +221,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch {
       // ignore logout network errors
     } finally {
-      writeSession(null);
-      setSession(null);
+      clearLocalSession();
     }
-  }, [session]);
+  }, [clearLocalSession]);
 
   const hasPermission = useCallback(
     (code: string) => {

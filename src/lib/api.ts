@@ -76,6 +76,9 @@ async function parseApiResponse<T>(res: Response): Promise<T> {
   }
 
   if (!res.ok) {
+    if (typeof window !== "undefined" && res.status === 401) {
+      window.dispatchEvent(new Event("arkan:unauthorized"));
+    }
     const message =
       (json as ApiErrorBody | null)?.message ||
       `Request failed (${res.status})`;
@@ -183,6 +186,9 @@ export async function apiRequestPaginated<T>(
   }
 
   if (!res.ok) {
+    if (typeof window !== "undefined" && res.status === 401) {
+      window.dispatchEvent(new Event("arkan:unauthorized"));
+    }
     const message =
       (json as ApiErrorBody | null)?.message ||
       `Request failed (${res.status})`;

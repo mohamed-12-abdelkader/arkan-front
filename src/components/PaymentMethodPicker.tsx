@@ -51,9 +51,12 @@ const OPTIONS: Array<{
   },
 ];
 
-function firstOnlineMethod(cfg: PaymentMethodsConfig | null): StorePaymentMethod {
+function firstOnlineMethod(
+  cfg: PaymentMethodsConfig | null,
+  installmentsAllowed: boolean,
+): StorePaymentMethod {
   if (cfg?.paymob) return "paymob";
-  if (cfg?.tamara.enabled) return "tamara";
+  if (installmentsAllowed && cfg?.tamara.enabled) return "tamara";
   return "paymob";
 }
 
@@ -72,6 +75,8 @@ export function PaymentMethodPicker({
   onChange,
   amount,
   phone,
+  installmentsAllowed = true,
+  installmentsBlockedReason = null,
 }: {
   value: StorePaymentMethod;
   onChange: (value: StorePaymentMethod) => void;
@@ -79,6 +84,9 @@ export function PaymentMethodPicker({
   amount?: number;
   /** Customer phone — used for Tamara's pre-checkout eligibility */
   phone?: string;
+  /** Category-level BNPL gate (Tamara/Tabby). False hides installment methods. */
+  installmentsAllowed?: boolean;
+  installmentsBlockedReason?: string | null;
 }) {
   const [config, setConfig] = useState<PaymentMethodsConfig | null>(null);
   const [tamaraEligible, setTamaraEligible] = useState(true);
@@ -105,7 +113,7 @@ export function PaymentMethodPicker({
 
   const total = Number(amount) || 0;
   const digits = (phone || "").replace(/\D/g, "");
-  const tamaraEnabled = Boolean(config?.tamara.enabled);
+  const tamaraEnabled = Boolean(config?.tamara.enabled) && installmentsAllowed;
   const instalments = Number(config?.tamara.instalments) || 4;
   const singleCheckout = config?.tamara.single_checkout !== false;
 
@@ -135,26 +143,37 @@ export function PaymentMethodPicker({
   const visible = OPTIONS.filter((opt) => {
     if (!config) return opt.value === "paymob";
     if (opt.value === "paymob") return config.paymob;
+    // Hide installment providers when category gate says no
+    if (!installmentsAllowed) return false;
     return config.tamara.enabled;
   });
 
   const tamaraBlockedReason =
-    config && config.tamara.enabled
+    config && config.tamara.enabled && installmentsAllowed
       ? tamaraRangeMessage(config.tamara, total) ??
         (tamaraEligible ? null : "تمارا غير متاحة لهذا الرقم حالياً")
       : null;
 
   // If the selected method becomes unavailable, fall back to an online method
   const selectedHidden =
-    value === "cod" || (config != null && !visible.some((opt) => opt.value === value));
+    value === "cod" ||
+    (value === "tamara" && !installmentsAllowed) ||
+    (config != null && !visible.some((opt) => opt.value === value));
   const selectedBlocked = value === "tamara" && Boolean(tamaraBlockedReason);
   useEffect(() => {
-    if (selectedHidden || selectedBlocked) onChange(firstOnlineMethod(config));
-  }, [selectedHidden, selectedBlocked, config, onChange]);
+    if (selectedHidden || selectedBlocked) {
+      onChange(firstOnlineMethod(config, installmentsAllowed));
+    }
+  }, [selectedHidden, selectedBlocked, config, installmentsAllowed, onChange]);
 
   return (
     <fieldset className="checkout-pay">
       <legend className="mb-1 text-sm font-semibold text-ink">طريقة الدفع</legend>
+      {!installmentsAllowed && installmentsBlockedReason ? (
+        <p className="mb-3 rounded-xl border border-line bg-bg px-3 py-2 text-xs text-ink-muted">
+          {installmentsBlockedReason}
+        </p>
+      ) : null}
       {visible.map((opt) => {
         const disabled = opt.value === "tamara" && Boolean(tamaraBlockedReason);
         const hint =

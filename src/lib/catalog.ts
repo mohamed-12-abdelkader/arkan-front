@@ -17,6 +17,8 @@ export type Category = {
   display_order?: number;
   is_featured?: boolean;
   is_active?: boolean;
+  /** When false, BNPL (Tamara/Tabby) is blocked for products in this category */
+  installments_enabled?: boolean;
   children_count?: number;
   is_leaf?: boolean;
   children?: Category[];
@@ -128,6 +130,7 @@ export type CategoryFormFields = {
   display_order?: number;
   is_featured?: boolean;
   is_active?: boolean;
+  installments_enabled?: boolean;
 };
 
 /** @deprecated use CategoryFormFields + multipart image file */
@@ -399,6 +402,10 @@ export function buildCategoryFormData(
   }
   form.append("is_active", fields.is_active ? "true" : "false");
   form.append("is_featured", fields.is_featured ? "true" : "false");
+  form.append(
+    "installments_enabled",
+    fields.installments_enabled === false ? "false" : "true",
+  );
   if (image) form.append("image", image);
   return form;
 }
